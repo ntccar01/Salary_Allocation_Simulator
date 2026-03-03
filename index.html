@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>發薪日！薪水分配模擬器 (學生自測版)</title>
+    <style>
+        /* 樣式與固定版完全相同 */
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Microsoft JhengHei', sans-serif; }
+        body { background-color: #1a1a2e; color: #fff; display: flex; justify-content: center; height: 100vh; overflow: hidden; }
+        #app-container { width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; background: #16213e; position: relative; box-shadow: 0 0 20px rgba(0,0,0,0.5); }
+        #header { padding: 15px; background: rgba(0,0,0,0.4); text-align: center; z-index: 10; }
+        #progress { font-size: 1rem; color: #a4b0be; margin-bottom: 5px; }
+        #budget-display { font-size: 1.8rem; font-weight: bold; color: #4cd137; }
+        #banks-container { display: flex; justify-content: space-around; padding: 15px 10px; background: #0f3460; border-bottom: 2px solid #2f3640; }
+        .bank-zone { display: flex; flex-direction: column; align-items: center; width: 30%; transition: transform 0.2s; }
+        .bank-zone.pop { transform: scale(1.2); }
+        .bank-title { font-size: 0.85rem; font-weight: bold; margin-bottom: 5px; text-align: center;}
+        .bank-emoji { font-size: 2rem; }
+        .bank-amount { font-size: 1.1rem; font-weight: bold; margin-top: 5px; }
+        #zone-life .bank-title, #zone-life .bank-amount { color: #ff7f50; }
+        #zone-play .bank-title, #zone-play .bank-amount { color: #ff4757; }
+        #zone-save .bank-title, #zone-save .bank-amount { color: #1e90ff; }
+        #question-area { flex-grow: 1; padding: 20px; overflow-y: auto; display: flex; flex-direction: column; }
+        .q-title { font-size: 1.2rem; color: #fbc531; font-weight: bold; margin-bottom: 10px; line-height: 1.4; }
+        .q-text { font-size: 1.05rem; color: #dcdde1; line-height: 1.6; margin-bottom: 25px; }
+        .option-btn { background: #2f3640; border: 2px solid #718093; color: #f5f6fa; padding: 15px; border-radius: 12px; font-size: 1rem; text-align: left; cursor: pointer; margin-bottom: 12px; line-height: 1.5; transition: all 0.2s; display: flex; }
+        .option-btn:active { transform: scale(0.97); background: #353b48; border-color: #fbc531; }
+        .opt-label { font-weight: bold; color: #fbc531; margin-right: 10px; font-size: 1.1rem; }
+        .modal { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(15, 52, 96, 0.95); display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 25px; z-index: 100; text-align: center; overflow-y: auto; }
+        .hidden { display: none !important; }
+        .res-emoji { font-size: 4rem; margin-bottom: 10px; }
+        .res-title { font-size: 1.8rem; color: #fbc531; font-weight: bold; margin-bottom: 15px; }
+        .res-desc { font-size: 1.1rem; color: #dcdde1; line-height: 1.6; margin-bottom: 30px; text-align: justify; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 10px;}
+        .restart-btn { background: #fbc531; color: #1a1a2e; border: none; padding: 15px 30px; font-size: 1.2rem; font-weight: bold; border-radius: 30px; cursor: pointer; }
+        #footer { text-align: center; padding: 10px; font-size: 0.75rem; color: rgba(255,255,255,0.4); background: #16213e; }
+    </style>
+</head>
+<body>
+<div id="app-container">
+    <div id="header">
+        <div id="progress">目前進度：第 1 / 12 題</div>
+        <div id="budget-display">💰 剩餘預算：$12,000</div>
+    </div>
+    <div id="banks-container">
+        <div class="bank-zone" id="zone-life">
+            <div class="bank-title">吃喝交通<br>(生活)</div>
+            <div class="bank-emoji" id="emo-life">😐</div>
+            <div class="bank-amount" id="amt-life">$0</div>
+        </div>
+        <div class="bank-zone" id="zone-play">
+            <div class="bank-title">玩樂爽花<br>(娛樂)</div>
+            <div class="bank-emoji" id="emo-play">😐</div>
+            <div class="bank-amount" id="amt-play">$0</div>
+        </div>
+        <div class="bank-zone" id="zone-save">
+            <div class="bank-title">存起來<br>(儲蓄)</div>
+            <div class="bank-emoji" id="emo-save">🥺</div>
+            <div class="bank-amount" id="amt-save">$0</div>
+        </div>
+    </div>
+    <div id="question-area">
+        <div class="q-title" id="q-title">載入中...</div>
+        <div class="q-text" id="q-text">請稍候...</div>
+        <div id="options-container"></div>
+    </div>
+    <div id="footer">設計者：國立臺東專科學校汽車科 林慶泓 老師 and Gemini</div>
+
+    <div id="end-screen" class="modal hidden">
+        <div class="res-emoji" id="res-emoji">🏆</div>
+        <div class="res-title" id="res-title">結算稱號</div>
+        <div style="width:100%; display:flex; justify-content:space-around; margin-bottom:20px; font-weight:bold;">
+            <span style="color:#ff7f50">生活:$<span id="fin-life">0</span></span>
+            <span style="color:#ff4757">娛樂:$<span id="fin-play">0</span></span>
+            <span style="color:#1e90ff">儲蓄:$<span id="fin-save">0</span></span>
+        </div>
+        <div class="res-desc" id="res-desc">說明...</div>
+        <button class="restart-btn" onclick="location.reload()">重新挑戰</button>
+    </div>
+</div>
+
+<script>
+    const questions = [
+        { title: "【情境 1：每天的起點】", text: "早上的通勤與早餐，你通常怎麼解決？", opts: [ {t:'play', x:"睡到壓線，直接叫計程車或請同學順路載，並請對方吃豪華早餐當報酬！"}, {t:'life', x:"正常搭公車/校車，買個超商飯糰或傳統早餐店的蛋餅配紅茶。"}, {t:'save', x:"提早起床騎腳踏車當運動，早餐吃家裡準備的或買最便宜的吐司。"} ] },
+        { title: "【情境 2：放學後的誘惑】", text: "天氣超熱，放學後死黨揪去買飲料打手遊...", opts: [ {t:'play', x:"當然要買最貴的星冰樂或加滿料的手搖飲，配上手遊課金抽首抽！"}, {t:'life', x:"買杯 30 元的基本款純茶解渴，看著朋友玩遊戲就好。"}, {t:'save', x:"拿出自己帶的水壺，一滴不漏地把這筆錢存進戶頭。"} ] },
+        { title: "【情境 3：機車與交通】", text: "關於代步工具，你的態度是？", opts: [ {t:'play', x:"帥是一輩子的！各種炫彩螺絲、改裝拉桿或貼紙，看到喜歡就買！"}, {t:'life', x:"穩穩騎就好，這筆錢拿來做基本的機車換機油保養或儲值悠遊卡。"}, {t:'save', x:"走路或騎單車最省錢，把這筆交通預算完全存下來當未來的購車基金。"} ] },
+        { title: "【情境 4：週末的聚餐】", text: "朋友揪週末去吃剛開幕、一個人要七八百塊的網美燒肉店...", opts: [ {t:'play', x:"吃！哪次不吃！錢沒有不見，只是變成了我肚子裡的快樂肉肉！"}, {t:'life', x:"委婉拒絕，寧願拿這筆錢去買這禮拜每天的晚餐便當，填飽肚子比較實在。"}, {t:'save', x:"找藉口不去，然後立刻打開網銀，把這筆錢轉進「死都不動」的定存帳戶。"} ] },
+        { title: "【情境 5：萬惡的演算法】", text: "滑 IG 或 TikTok 時，一直被推坑超酷的衣服或鞋子...", opts: [ {t:'play', x:"腦波超弱，立刻點擊連結下單，還為了湊免運多買了幾個小廢物。"}, {t:'life', x:"看看自己的衣櫃，確認真的缺哪一種款式的衣服，才去實體店買平價款。"}, {t:'save', x:"直接滑掉！舊的還沒穿壞，把錢留著以後買更有價值的東西。"} ] },
+        { title: "【情境 6：死黨的生日】", text: "最好的朋友生日快到了，大家在討論送什麼...", opts: [ {t:'play', x:"面子最重要，直接集資買他最想要的限量潮牌單品！"}, {t:'life', x:"買個實用的小禮物（例如文具或行動電源），重點是心意。"}, {t:'save', x:"親手寫一張卡片，配上一句真誠的生日快樂，一毛錢都不多花。"} ] },
+        { title: "【情境 7：娛樂訂閱制】", text: "關於 Netflix、Spotify 或 YouTube Premium...", opts: [ {t:'play', x:"全部都訂閱！而且還要綁定信用卡自動扣款，有沒有在看是一回事，我有就是爽！"}, {t:'life', x:"只挑一個最常用、每天通勤都會聽的平台訂閱。"}, {t:'save', x:"找免費的資源，或是跟家人共用帳號，自己一毛錢都不出。"} ] },
+        { title: "【情境 8：突發的小意外】", text: "糟糕，手機不小心摔到，保護貼裂了一大塊...", opts: [ {t:'play', x:"藉機直接換一張最頂級的防偷窺電競玻璃貼，順便買個超帥的新手機殼！"}, {t:'life', x:"去夜市或平價配件行，花個一兩百塊換張普通的保護貼維持功能就好。"}, {t:'save', x:"螢幕沒破就好，保護貼裂了繼續用，這筆意外支出先省下來。"} ] },
+        { title: "【情境 9：檢定與學習】", text: "下週要繳丙級或乙級檢定的報名費了...", opts: [ {t:'play', x:"考證照好煩，這筆錢我寧願拿去買演唱會門票或遊戲點數！"}, {t:'life', x:"這是學生必備的支出，乖乖拿去繳報名費和買練習材料。"}, {t:'save', x:"繳完報名費後，不去補習班，靠自己借圖書館的書或看免費影片自學，省下補習費。"} ] },
+        { title: "【情境 10：夾娃娃機的呼喚】", text: "等公車時，旁邊剛好有一整排最新的夾娃娃機...", opts: [ {t:'play', x:"覺得自己今天是天選之人，狂換零錢直到保夾為止！"}, {t:'life', x:"經過看一眼就好，把零錢留著等一下買晚餐。"}, {t:'save', x:"刻意繞開娃娃機走，心裡默念「這些都是商人騙錢的套路」。"} ] },
+        { title: "【情境 11：理財的行動】", text: "當你拿到一筆額外的獎學金或紅包時...", opts: [ {t:'play', x:"耶！天降之財！立刻清空購物車裡觀望很久的所有商品！"}, {t:'life', x:"拿去買平常捨不得買，但真的需要的生活用品（例如新書包或好穿的鞋）。"}, {t:'save', x:"假裝沒這回事，直接把整筆錢丟進存錢筒或銀行封印起來。"} ] },
+        { title: "【情境 12：月底的生存戰】", text: "距離下個月領錢還有 5 天，你目前的態度是？", opts: [ {t:'play', x:"就算沒錢也要借錢去玩！大不了下個月再還，今朝有酒今朝醉！"}, {t:'life', x:"仔細精算剩下的錢，控制每天只能吃多少錢的便當，安全下莊。"}, {t:'save', x:"看到戶頭裡還有剩很多錢，覺得非常有安全感，並期待下個月繼續存錢。"} ] }
+    ];
+
+    let currentQ = 0;
+    let stats = { life: 0, play: 0, save: 0 };
+    let totalBudget = 12000;
+
+    // 洗牌演算法 (Fisher-Yates)
+    function shuffleArray(array) {
+        let curId = array.length;
+        while (0 !== curId) {
+            let randId = Math.floor(Math.random() * curId);
+            curId -= 1;
+            let tmp = array[curId];
+            array[curId] = array[randId];
+            array[randId] = tmp;
+        }
+        return array;
+    }
+
+    function renderQuestion() {
+        if (currentQ >= 12) return showEndScreen();
+        
+        document.getElementById('progress').innerText = `目前進度：第 ${currentQ + 1} / 12 題`;
+        document.getElementById('budget-display').innerText = `💰 剩餘預算：$${totalBudget.toLocaleString()}`;
+        
+        const q = questions[currentQ];
+        document.getElementById('q-title').innerText = q.title;
+        document.getElementById('q-text').innerText = q.text;
+        
+        const container = document.getElementById('options-container');
+        container.innerHTML = '';
+        
+        // 隨機洗牌選項
+        let shuffledOpts = shuffleArray([...q.opts]);
+
+        const labels = ['A', 'B', 'C'];
+        shuffledOpts.forEach((opt, idx) => {
+            let btn = document.createElement('button');
+            btn.className = 'option-btn';
+            btn.innerHTML = `<span class="opt-label">${labels[idx]}.</span> <span>${opt.x}</span>`;
+            btn.onclick = () => makeChoice(opt.t);
+            container.appendChild(btn);
+        });
+    }
+
+    function makeChoice(type) {
+        stats[type] += 1000;
+        totalBudget -= 1000;
+        
+        const amtDOM = document.getElementById(`amt-${type}`);
+        const zoneDOM = document.getElementById(`zone-${type}`);
+        amtDOM.innerText = `$${stats[type].toLocaleString()}`;
+        
+        zoneDOM.classList.add('pop');
+        setTimeout(() => zoneDOM.classList.remove('pop'), 200);
+
+        if(type === 'life') document.getElementById('emo-life').innerText = stats.life >= 3000 ? '🙂' : '😐';
+        if(type === 'play') document.getElementById('emo-play').innerText = stats.play >= 5000 ? '🔥' : '😎';
+        if(type === 'save') document.getElementById('emo-save').innerText = stats.save >= 3000 ? '👑' : '😌';
+
+        currentQ++;
+        renderQuestion();
+    }
+
+    function showEndScreen() {
+        document.getElementById('fin-life').innerText = stats.life.toLocaleString();
+        document.getElementById('fin-play').innerText = stats.play.toLocaleString();
+        document.getElementById('fin-save').innerText = stats.save.toLocaleString();
+        
+        let title, desc, emoji;
+        if (stats.play >= 5000) {
+            emoji = "🍷"; title = "今朝有酒今朝醉的享樂家";
+            desc = "你的生活充滿樂趣，在朋友眼中是個嗨咖！但是，如果現實中你真的這樣花錢，你就是標準的『月光族』。只要機車突然壞掉要修，或是生病需要看醫生，你完全拿不出錢來，只能拉下臉跟別人借錢。下個月試著砍掉幾個娛樂選項吧！";
+        } else if (stats.life >= 6000 && stats.play < 3000) {
+            emoji = "🧘‍♂️"; title = "極簡光合作用者";
+            desc = "你的生活非常務實，幾乎不亂花錢。但是，如果現實中你真的這樣做，你的生活會變得很單調、甚至有點痛苦。你把錢全花在維持基本生存，卻沒有幫未來的自己存錢，也沒有適當的娛樂放鬆。小心過度壓抑慾望，哪天會理智線斷裂『報復性消費』喔！";
+        } else {
+            emoji = "⚖️"; title = "穩健理財大師";
+            desc = "太神啦！你的理財性格超完美！如果現實中你真的這樣做，你不僅能享受當下的快樂，顧好三餐，還能每個月看著存款穩穩增加。你成功抵抗了誘惑，把錢分配在刀口上，未來遇到任何突發狀況你都不用害怕！";
+        }
+
+        document.getElementById('res-emoji').innerText = emoji;
+        document.getElementById('res-title').innerText = title;
+        document.getElementById('res-desc').innerText = desc;
+        document.getElementById('end-screen').classList.remove('hidden');
+    }
+
+    renderQuestion();
+</script>
+</body>
+</html>
